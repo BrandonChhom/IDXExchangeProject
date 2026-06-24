@@ -1,0 +1,19 @@
+# Secrets
+.env
+backend/.env
+frontend/.env
+
+# Dependencies
+node_modules/
+backend/node_modules/
+frontend/node_modules/
+
+# Large local database files
+sql/rets_property.sql
+sql/rets_openhouse.sql
+
+# Logs and generated files
+*.log
+coverage/
+dist/
+build/
