@@ -1,16 +1,24 @@
-// idx-internship/backend/src/db.js
+// idx-internship/backend/src/app.js
 
 import express from "express";
 import cors from "cors";
 import pool from "./db.js";
+import propertiesRouter from "./routes/propertiesRoutes.js";
 
+// created express application that will recieve and handle API requests
 const app = express();
 
+// applied middlware to allow cross origin frontend requests
+// and parse incoming JSON requests
 app.use(cors());
 app.use(express.json());
 
+// send requests with the path /api/properties to the propertiesRouter
+app.use("/api/properties", propertiesRouter);
+
+// check that both the api and mysql connection are working
 app.get("/api/health", async (request, response) => {
-  try {
+  try { // runs a minimal query to verify the mysql is reachable
     await pool.query("SELECT 1");
 
     return response.status(200).json({
