@@ -1,0 +1,73 @@
+.property-card {
+  display: flex;
+  flex-direction: column;
+  background-color: #ffffff;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.property-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.12);
+}
+
+.property-card__image-wrapper {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background-color: #e4e7eb;
+}
+
+.property-card__image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.property-card__placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #7b8794;
+  font-size: 0.9rem;
+  text-align: center;
+  padding: 0 12px;
+}
+
+.property-card__details {
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.property-card__price {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #102a43;
+}
+
+.property-card__address {
+  margin: 0;
+  font-weight: 500;
+  color: #1f2933;
+}
+
+.property-card__city-state {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #52606d;
+}
+
+.property-card__stats {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 0.85rem;
+  color: #334e68;
+}

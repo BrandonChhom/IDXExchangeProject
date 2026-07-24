@@ -90,6 +90,31 @@ function validateOptionalNumber(value, name, { integerRequired = false } = {}) {
   };
 }
 
+// Block 3.5: Validating Listing ID
+
+function validateListingID(value) {
+  if (typeof value !== "string") {
+    return {
+      valid: false,
+      error: "listingID must be a non-empty string",
+    };
+  }
+
+  const trimmedValue = value.trim();
+
+  if (!/^\d+$/.test(trimmedValue) || trimmedValue.length > 10) {
+    return {
+      valid: false,
+      error: "listingID must be 1-10 digits",
+    };
+  }
+
+  return {
+    valid: true,
+    value: trimmedValue,
+  };
+}
+
 // Block 4: starting route and pagination
 router.get("/", async (request, response) => {
   // handle property search requests with optional filters and pagination
@@ -301,6 +326,72 @@ router.get("/", async (request, response) => {
     console.error("Failed to fetch properties", error.message);
     return response.status(500).json({
       error: "Failed to fetch properties",
+    });
+  }
+});
+
+// Block 17: get open houses for a listing ID
+// registered above /:id so it doesn't get shadowed by the generic ID route
+router.get("/:id/openhouses", async (request, response) => {
+  const idCheck = validateListingID(request.params.id);
+
+  if (!idCheck.valid) {
+    return response.status(400).json({ error: idCheck.error });
+  }
+
+  try {
+    // confirm the property exists before looking for its open houses
+    const [propertyRows] = await pool.query(
+      "SELECT L_ListingID FROM rets_property WHERE L_ListingID = ?",
+      [idCheck.value],
+    );
+
+    if (propertyRows.length === 0) {
+      return response.status(404).json({
+        error: `No property found with listingID ${idCheck.value}`,
+      });
+    }
+
+    // ordered by date first, then start time within that date
+    const [openHouseRows] = await pool.query(
+      "SELECT * FROM rets_openhouse WHERE L_ListingID = ? ORDER BY OpenHouseDate, OH_StartTime",
+      [idCheck.value],
+    );
+
+    return response.status(200).json(openHouseRows);
+  } catch (error) {
+    console.error("Failed to fetch open houses", error.message);
+    return response.status(500).json({
+      error: "Failed to fetch open houses",
+    });
+  }
+});
+
+// Block 18: get a single property by listing ID
+router.get("/:id", async (request, response) => {
+  const idCheck = validateListingID(request.params.id);
+
+  if (!idCheck.valid) {
+    return response.status(400).json({ error: idCheck.error });
+  }
+
+  try {
+    const [rows] = await pool.query(
+      "SELECT * FROM rets_property WHERE L_ListingID = ?",
+      [idCheck.value],
+    );
+
+    if (rows.length === 0) {
+      return response.status(404).json({
+        error: `No property found with listingID ${idCheck.value}`,
+      });
+    }
+
+    return response.status(200).json(rows[0]);
+  } catch (error) {
+    console.error("Failed to fetch property", error.message);
+    return response.status(500).json({
+      error: "Failed to fetch property",
     });
   }
 });

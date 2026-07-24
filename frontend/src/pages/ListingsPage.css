@@ -1,0 +1,32 @@
+.listings-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+.listings-page__title {
+  font-size: 1.75rem;
+  margin: 0 0 8px;
+}
+
+.listings-page__count {
+  color: #52606d;
+  margin: 0 0 20px;
+}
+
+.listings-page__status {
+  padding: 48px 0;
+  text-align: center;
+  color: #52606d;
+  font-size: 1.05rem;
+}
+
+.listings-page__status--error {
+  color: #b3261e;
+}
+
+.listings-page__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 20px;
+}
