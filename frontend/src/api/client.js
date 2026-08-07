@@ -34,12 +34,9 @@ async function extractErrorMessage(response) {
   return `Request failed with status ${response.status}`;
 }
 
-// fetches a page of properties from GET /api/properties
-// params: pagination/filter values (e.g. { limit, offset, city })
-// options.signal: optional AbortSignal so callers can cancel on unmount
-export async function fetchProperties(params = {}, { signal } = {}) {
-  const url = `${PROPERTIES_ENDPOINT}${buildQueryString(params)}`;
-
+// shared request/error handling for every endpoint below - each exported
+// function only has to know its own URL, not how to fetch or report errors
+async function requestJson(url, { signal } = {}) {
   let response;
   try {
     response = await fetch(url, { signal });
@@ -55,4 +52,24 @@ export async function fetchProperties(params = {}, { signal } = {}) {
   }
 
   return response.json();
+}
+
+// fetches a page of properties from GET /api/properties
+// params: pagination/filter values (e.g. { limit, offset, city })
+// options.signal: optional AbortSignal so callers can cancel on unmount
+export async function fetchProperties(params = {}, { signal } = {}) {
+  const url = `${PROPERTIES_ENDPOINT}${buildQueryString(params)}`;
+  return requestJson(url, { signal });
+}
+
+// fetches a single property from GET /api/properties/:id
+export async function fetchPropertyById(id, { signal } = {}) {
+  return requestJson(`${PROPERTIES_ENDPOINT}/${id}`, { signal });
+}
+
+// fetches a listing's open houses from GET /api/properties/:id/openhouses
+// resolves to a plain array - unlike fetchProperties, this endpoint isn't
+// wrapped in a { results: [...] } envelope
+export async function fetchOpenHouses(id, { signal } = {}) {
+  return requestJson(`${PROPERTIES_ENDPOINT}/${id}/openhouses`, { signal });
 }

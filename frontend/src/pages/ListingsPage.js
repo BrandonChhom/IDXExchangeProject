@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { fetchProperties } from "../api/client";
 import PropertyCard from "../components/PropertyCard";
+import PropertyFilters from "../components/PropertyFilters";
+import Pagination from "../components/Pagination";
 import { formatNumber } from "../utils/formatters";
 import "./ListingsPage.css";
 
@@ -13,7 +15,17 @@ function ListingsPage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [appliedFilters, setAppliedFilters] = useState({});
+  const [currentPage, setCurrentPage] = useState(1);
 
+  const offset = (currentPage - 1) * PAGE_LIMIT;
+  const totalPages = Math.ceil(total / PAGE_LIMIT);
+
+  // re-runs whenever appliedFilters or currentPage changes (a new search, a
+  // clear, or a page change). React always runs this effect's cleanup -
+  // which aborts the in-flight request - before starting the next run, so a
+  // stale request from a previous search/page can never resolve after a
+  // newer one has started.
   useEffect(() => {
     const controller = new AbortController();
 
@@ -23,14 +35,15 @@ function ListingsPage() {
 
       try {
         const data = await fetchProperties(
-          { limit: PAGE_LIMIT },
+          { limit: PAGE_LIMIT, offset, ...appliedFilters },
           { signal: controller.signal },
         );
         setProperties(data.results);
         setTotal(data.total);
       } catch (fetchError) {
-        // request was cancelled by the cleanup below (e.g. component
-        // unmounted) - not a real error, nothing to show
+        // request was cancelled by the cleanup below (component unmounted,
+        // or a newer search/clear/page change started) - not a real error,
+        // nothing to show
         if (fetchError.name === "AbortError") return;
         setError(fetchError.message);
       } finally {
@@ -43,11 +56,43 @@ function ListingsPage() {
     loadProperties();
 
     return () => controller.abort();
-  }, []);
+  }, [appliedFilters, offset]);
+
+  const hasActiveFilters = Object.values(appliedFilters).some(
+    (value) => value !== "" && value !== null && value !== undefined,
+  );
+
+  const emptyMessage = hasActiveFilters
+    ? "No properties match your current filters."
+    : "No properties found.";
+
+  const rangeStart = total === 0 ? 0 : offset + 1;
+  const rangeEnd = Math.min(offset + properties.length, total);
+
+  // setAppliedFilters and setCurrentPage both happen inside the same event
+  // handler, so React batches them into a single re-render - the fetch
+  // effect above only sees one combined change and fires one request, not
+  // one for the filter change and a second for the page reset
+  function handleSearch(filters) {
+    setAppliedFilters(filters);
+    setCurrentPage(1);
+  }
+
+  function handleClear() {
+    setAppliedFilters({});
+    setCurrentPage(1);
+  }
+
+  function handlePageChange(page) {
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   return (
     <main className="listings-page">
       <h1 className="listings-page__title">Property Listings</h1>
+
+      <PropertyFilters onSearch={handleSearch} onClear={handleClear} />
 
       {loading && <p className="listings-page__status">Loading properties…</p>}
 
@@ -60,17 +105,26 @@ function ListingsPage() {
       {!loading && !error && (
         <>
           <p className="listings-page__count">
-            Showing {properties.length} of {formatNumber(total) ?? 0} properties
+            Showing {formatNumber(rangeStart) ?? 0}–{formatNumber(rangeEnd) ?? 0} of{" "}
+            {formatNumber(total) ?? 0} properties
           </p>
 
           {properties.length === 0 ? (
-            <p className="listings-page__status">No properties found.</p>
+            <p className="listings-page__status">{emptyMessage}</p>
           ) : (
-            <div className="listings-page__grid">
-              {properties.map((property) => (
-                <PropertyCard key={property.L_ListingID} property={property} />
-              ))}
-            </div>
+            <>
+              <div className="listings-page__grid">
+                {properties.map((property) => (
+                  <PropertyCard key={property.L_ListingID} property={property} />
+                ))}
+              </div>
+
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={handlePageChange}
+              />
+            </>
           )}
         </>
       )}

@@ -1,0 +1,67 @@
+.property-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+  background-color: #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  padding: 16px 20px;
+  margin-bottom: 24px;
+}
+
+.property-filters__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 120px;
+}
+
+.property-filters__field label {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #334e68;
+}
+
+.property-filters__field input,
+.property-filters__field select {
+  padding: 8px 10px;
+  border: 1px solid #cbd2d9;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  color: #102a43;
+}
+
+.property-filters__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.property-filters__submit,
+.property-filters__clear {
+  padding: 9px 16px;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.property-filters__submit {
+  background-color: #102a43;
+  color: #ffffff;
+}
+
+.property-filters__submit:hover {
+  background-color: #1f4468;
+}
+
+.property-filters__clear {
+  background-color: #ffffff;
+  border-color: #cbd2d9;
+  color: #334e68;
+}
+
+.property-filters__clear:hover {
+  background-color: #f0f4f8;
+}

@@ -1,0 +1,312 @@
+// idx-internship/frontend/src/pages/ListingsPage.test.js
+
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import ListingsPage from "./ListingsPage";
+import { fetchProperties } from "../api/client";
+
+// PropertyCard calls useNavigate(), which throws outside of a Router
+// context - MemoryRouter provides that context without touching the real
+// browser URL, which is all a unit test needs
+function renderListingsPage() {
+  return render(
+    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <ListingsPage />
+    </MemoryRouter>,
+  );
+}
+
+// fetchProperties is replaced with a jest.fn() by this call; each test below
+// supplies its own mockImplementation so it controls exactly when each
+// request "comes back from the server"
+jest.mock("../api/client");
+
+// jsdom doesn't implement scrollTo and logs a noisy "not implemented" error
+// on every call unless it's stubbed - every test that clicks a pagination
+// button triggers this, not just the test that asserts on it
+window.scrollTo = jest.fn();
+
+const baselineProperty = {
+  L_ListingID: "1",
+  L_Address: "100 Baseline St",
+  L_City: "Anytown",
+  L_State: "CA",
+  L_SystemPrice: 500000,
+  L_Keyword2: 3,
+  LM_Dec_3: "2.0",
+  LM_Int2_3: 1500,
+  L_Photos: null,
+};
+
+const springfieldProperty = {
+  L_ListingID: "2",
+  L_Address: "5 Elm St",
+  L_City: "Springfield",
+  L_State: "IL",
+  L_SystemPrice: 300000,
+  L_Keyword2: 2,
+  LM_Dec_3: "1.0",
+  LM_Int2_3: 1100,
+  L_Photos: null,
+};
+
+const cityAProperty = {
+  L_ListingID: "A1",
+  L_Address: "1 A St",
+  L_City: "City A",
+  L_State: "CA",
+  L_SystemPrice: 400000,
+  L_Keyword2: 3,
+  LM_Dec_3: "2.0",
+  LM_Int2_3: 1200,
+  L_Photos: null,
+};
+
+const cityBProperty = {
+  L_ListingID: "B1",
+  L_Address: "1 B St",
+  L_City: "City B",
+  L_State: "CA",
+  L_SystemPrice: 420000,
+  L_Keyword2: 3,
+  LM_Dec_3: "2.0",
+  LM_Int2_3: 1250,
+  L_Photos: null,
+};
+
+// makes fetchProperties return a promise we control by hand instead of one
+// that resolves on its own - each call is recorded in `calls` so a test can
+// resolve/reject them out of order, and each call's signal is wired up the
+// same way a real fetch()'s signal would be: aborting it rejects with an
+// AbortError
+function mockControllableFetch() {
+  const calls = [];
+
+  fetchProperties.mockImplementation(
+    (params, { signal } = {}) =>
+      new Promise((resolve, reject) => {
+        calls.push({ params, resolve, reject });
+
+        signal.addEventListener("abort", () => {
+          const abortError = new Error("The operation was aborted");
+          abortError.name = "AbortError";
+          reject(abortError);
+        });
+      }),
+  );
+
+  return calls;
+}
+
+function respondWith(call, results, total = results.length) {
+  call.resolve({ total, limit: 20, offset: 0, results });
+}
+
+// generates `count` distinct, minimal properties starting at `startIndex` -
+// used for pagination tests where individual property details don't matter,
+// only that each page's items are distinguishable on screen
+function makeProperties(count, startIndex = 0) {
+  return Array.from({ length: count }, (_, i) => {
+    const n = startIndex + i;
+    return {
+      L_ListingID: `id-${n}`,
+      L_Address: `${n} Test Ave`,
+      L_City: "Testville",
+      L_State: "CA",
+      L_SystemPrice: 300000,
+      L_Keyword2: 3,
+      LM_Dec_3: "2.0",
+      LM_Int2_3: 1200,
+      L_Photos: null,
+    };
+  });
+}
+
+afterEach(() => {
+  jest.resetAllMocks();
+});
+
+describe("ListingsPage", () => {
+  test("Clear Filters reloads the full, unfiltered property list", async () => {
+    const user = userEvent.setup();
+    const calls = mockControllableFetch();
+
+    renderListingsPage();
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    respondWith(calls[0], [baselineProperty], 50);
+    await screen.findByText("100 Baseline St");
+
+    await user.type(screen.getByLabelText("City"), "Springfield");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1].params).toMatchObject({ city: "Springfield" });
+    respondWith(calls[1], [springfieldProperty], 2);
+    await screen.findByText("5 Elm St");
+
+    await user.click(screen.getByRole("button", { name: "Clear Filters" }));
+
+    await waitFor(() => expect(calls).toHaveLength(3));
+    // the third request must go out with no leftover city filter
+    expect(calls[2].params).toEqual({ limit: 20, offset: 0 });
+    respondWith(calls[2], [baselineProperty], 50);
+
+    await screen.findByText("100 Baseline St");
+    expect(screen.queryByText("5 Elm St")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("City")).toHaveValue("");
+    expect(screen.getByText("Showing 1–1 of 50 properties")).toBeInTheDocument();
+  });
+
+  test("a stale search response cannot overwrite a newer one (debug challenge)", async () => {
+    const user = userEvent.setup();
+    const calls = mockControllableFetch();
+
+    renderListingsPage();
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    respondWith(calls[0], [baselineProperty], 1);
+    await screen.findByText("100 Baseline St");
+
+    // search "City A" but leave its request pending - simulates a slow
+    // network response that hasn't come back yet
+    await user.type(screen.getByLabelText("City"), "City A");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+
+    // clear before City A's request resolves - this should abort it
+    await user.click(screen.getByRole("button", { name: "Clear Filters" }));
+    await waitFor(() => expect(calls).toHaveLength(3));
+    respondWith(calls[2], [baselineProperty], 1);
+    await screen.findByText("100 Baseline St");
+
+    // search "City B"
+    await user.type(screen.getByLabelText("City"), "City B");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    await waitFor(() => expect(calls).toHaveLength(4));
+    respondWith(calls[3], [cityBProperty], 1);
+    await screen.findByText("1 B St");
+
+    // City A's request finally "comes back from the server" - late, and
+    // after being aborted, so resolving it now must be a no-op
+    respondWith(calls[1], [cityAProperty], 1);
+
+    // flush any microtasks a (buggy) state update from the stale response
+    // would need
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(screen.getByText("1 B St")).toBeInTheDocument();
+    expect(screen.queryByText("1 A St")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Unable to load properties/)).not.toBeInTheDocument();
+  });
+
+  test("clicking a page number preserves applied filters, requests the right offset, and updates the range", async () => {
+    const user = userEvent.setup();
+    const calls = mockControllableFetch();
+
+    renderListingsPage();
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    respondWith(calls[0], makeProperties(20, 0), 487);
+    await screen.findByText("0 Test Ave");
+
+    await user.type(screen.getByLabelText("City"), "Testville");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1].params).toMatchObject({ limit: 20, offset: 0, city: "Testville" });
+    respondWith(calls[1], makeProperties(20, 0), 487);
+    await screen.findByText("0 Test Ave");
+    expect(screen.getByText("Showing 1–20 of 487 properties")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Page 2" }));
+
+    await waitFor(() => expect(calls).toHaveLength(3));
+    // the city filter must still be present on the page-2 request
+    expect(calls[2].params).toMatchObject({ limit: 20, offset: 20, city: "Testville" });
+    respondWith(calls[2], makeProperties(20, 20), 487);
+
+    await screen.findByText("20 Test Ave");
+    expect(screen.getByText("Showing 21–40 of 487 properties")).toBeInTheDocument();
+  });
+
+  test("applying a new search resets to page 1 and issues exactly one request", async () => {
+    const user = userEvent.setup();
+    const calls = mockControllableFetch();
+
+    renderListingsPage();
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    respondWith(calls[0], makeProperties(20, 0), 487);
+    await screen.findByText("0 Test Ave");
+
+    await user.click(screen.getByRole("button", { name: "Page 3" }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1].params).toEqual({ limit: 20, offset: 40 });
+    respondWith(calls[1], makeProperties(20, 40), 487);
+    await screen.findByText("40 Test Ave");
+
+    await user.type(screen.getByLabelText("City"), "Newtown");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+
+    await waitFor(() => expect(calls).toHaveLength(3));
+    expect(calls[2].params).toMatchObject({ limit: 20, offset: 0, city: "Newtown" });
+
+    // give any redundant second request a chance to sneak in before we
+    // assert there wasn't one
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(calls).toHaveLength(3);
+  });
+
+  test("clearing filters resets to page 1 and issues exactly one request", async () => {
+    const user = userEvent.setup();
+    const calls = mockControllableFetch();
+
+    renderListingsPage();
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    respondWith(calls[0], makeProperties(20, 0), 487);
+    await screen.findByText("0 Test Ave");
+
+    await user.type(screen.getByLabelText("City"), "Testville");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    respondWith(calls[1], makeProperties(20, 0), 487);
+    await screen.findByText("0 Test Ave");
+
+    await user.click(screen.getByRole("button", { name: "Page 4" }));
+    await waitFor(() => expect(calls).toHaveLength(3));
+    expect(calls[2].params).toMatchObject({ limit: 20, offset: 60, city: "Testville" });
+    respondWith(calls[2], makeProperties(20, 60), 487);
+    await screen.findByText("60 Test Ave");
+
+    await user.click(screen.getByRole("button", { name: "Clear Filters" }));
+
+    await waitFor(() => expect(calls).toHaveLength(4));
+    expect(calls[3].params).toEqual({ limit: 20, offset: 0 });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(calls).toHaveLength(4);
+  });
+
+  test("scrolls to top when the page changes", async () => {
+    const user = userEvent.setup();
+    const calls = mockControllableFetch();
+
+    renderListingsPage();
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    respondWith(calls[0], makeProperties(20, 0), 487);
+    await screen.findByText("0 Test Ave");
+
+    expect(window.scrollTo).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Page 2" }));
+
+    expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
+
+    await waitFor(() => expect(calls).toHaveLength(2));
+    respondWith(calls[1], makeProperties(20, 20), 487);
+    await screen.findByText("20 Test Ave");
+  });
+});

@@ -1,0 +1,28 @@
+.property-map {
+  margin-top: 28px;
+}
+
+.property-map h2 {
+  font-size: 1.1rem;
+  color: #102a43;
+  margin: 0 0 10px;
+}
+
+.property-map__frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 10px;
+}
+
+.property-map__directions-link {
+  display: inline-block;
+  margin-top: 10px;
+  color: #102a43;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.property-map__directions-link:hover {
+  text-decoration: underline;
+}

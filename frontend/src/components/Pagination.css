@@ -1,0 +1,53 @@
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 32px 0;
+}
+
+.pagination__pages {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pagination__nav,
+.pagination__page {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #cbd2d9;
+  border-radius: 6px;
+  background-color: #ffffff;
+  color: #334e68;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.pagination__nav:hover:not(:disabled),
+.pagination__page:hover {
+  background-color: #f0f4f8;
+}
+
+.pagination__nav:disabled {
+  color: #bcccdc;
+  cursor: not-allowed;
+  background-color: #f5f7fa;
+}
+
+.pagination__page--active {
+  background-color: #102a43;
+  border-color: #102a43;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.pagination__ellipsis {
+  padding: 0 6px;
+  color: #7b8794;
+}
