@@ -20,6 +20,7 @@
 }
 
 .property-card__image-wrapper {
+  position: relative;
   width: 100%;
   aspect-ratio: 4 / 3;
   background-color: #e4e7eb;

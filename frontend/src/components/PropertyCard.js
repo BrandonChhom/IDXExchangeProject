@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { parsePhotos } from "../utils/parsePhotos";
 import { formatPrice, formatNumber } from "../utils/formatters";
 import PropertyImageCarousel from "./PropertyImageCarousel";
+import FavoriteButton from "./FavoriteButton";
 import "./PropertyCard.css";
 
 function PropertyCard({ property }) {
@@ -39,6 +40,7 @@ function PropertyCard({ property }) {
       tabIndex={0}
     >
       <div className="property-card__image-wrapper">
+        <FavoriteButton property={property} />
         <PropertyImageCarousel photos={photos} alt={property.L_Address} />
       </div>
 
