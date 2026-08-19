@@ -9,9 +9,18 @@
   margin: 0 0 8px;
 }
 
+.listings-page__results-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
 .listings-page__count {
   color: #52606d;
-  margin: 0 0 20px;
+  margin: 0;
 }
 
 .listings-page__status {

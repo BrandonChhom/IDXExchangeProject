@@ -4,18 +4,28 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import ListingsPage from "./ListingsPage";
+import { FavoritesProvider } from "../hooks/useFavorites";
 import { fetchProperties } from "../api/client";
 
 // PropertyCard calls useNavigate(), which throws outside of a Router
 // context - MemoryRouter provides that context without touching the real
-// browser URL, which is all a unit test needs
+// browser URL, which is all a unit test needs. Its FavoriteButton likewise
+// needs the favorites provider.
 function renderListingsPage() {
   return render(
     <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <ListingsPage />
+      <FavoritesProvider>
+        <ListingsPage />
+      </FavoritesProvider>
     </MemoryRouter>,
   );
 }
+
+// favorites persist in localStorage, so one test's saved cards must not leak
+// into the next
+beforeEach(() => {
+  window.localStorage.clear();
+});
 
 // fetchProperties is replaced with a jest.fn() by this call; each test below
 // supplies its own mockImplementation so it controls exactly when each
@@ -308,5 +318,211 @@ describe("ListingsPage", () => {
     await waitFor(() => expect(calls).toHaveLength(2));
     respondWith(calls[1], makeProperties(20, 20), 487);
     await screen.findByText("20 Test Ave");
+  });
+});
+
+describe("ListingsPage sorting", () => {
+  test("sends no sort params until the user picks a sort", async () => {
+    const calls = mockControllableFetch();
+
+    renderListingsPage();
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].params).toEqual({ limit: 20, offset: 0 });
+    expect(calls[0].params.sortBy).toBeUndefined();
+  });
+
+  test("selecting a sort refetches with the matching API params", async () => {
+    const user = userEvent.setup();
+    const calls = mockControllableFetch();
+
+    renderListingsPage();
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    respondWith(calls[0], makeProperties(20, 0), 487);
+    await screen.findByText("0 Test Ave");
+
+    await user.selectOptions(screen.getByLabelText("Sort by"), "price-asc");
+
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1].params).toMatchObject({ sortBy: "price", sortOrder: "asc" });
+  });
+
+  test("changing the sort resets to page 1", async () => {
+    const user = userEvent.setup();
+    const calls = mockControllableFetch();
+
+    renderListingsPage();
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    respondWith(calls[0], makeProperties(20, 0), 487);
+    await screen.findByText("0 Test Ave");
+
+    await user.click(screen.getByRole("button", { name: "Page 3" }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1].params).toMatchObject({ offset: 40 });
+    respondWith(calls[1], makeProperties(20, 40), 487);
+    await screen.findByText("40 Test Ave");
+
+    await user.selectOptions(screen.getByLabelText("Sort by"), "price-desc");
+
+    await waitFor(() => expect(calls).toHaveLength(3));
+    // reordering the whole result set makes the old page number meaningless
+    expect(calls[2].params).toMatchObject({
+      offset: 0,
+      sortBy: "price",
+      sortOrder: "desc",
+    });
+  });
+
+  test("keeps the active sort when the user changes pages", async () => {
+    const user = userEvent.setup();
+    const calls = mockControllableFetch();
+
+    renderListingsPage();
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    respondWith(calls[0], makeProperties(20, 0), 487);
+    await screen.findByText("0 Test Ave");
+
+    await user.selectOptions(screen.getByLabelText("Sort by"), "price-asc");
+    await waitFor(() => expect(calls).toHaveLength(2));
+    respondWith(calls[1], makeProperties(20, 0), 487);
+    await screen.findByText("0 Test Ave");
+
+    await user.click(screen.getByRole("button", { name: "Page 2" }));
+
+    await waitFor(() => expect(calls).toHaveLength(3));
+    // the requirement: page 2 must still be sorted price low-to-high
+    expect(calls[2].params).toMatchObject({
+      offset: 20,
+      sortBy: "price",
+      sortOrder: "asc",
+    });
+    respondWith(calls[2], makeProperties(20, 20), 487);
+    await screen.findByText("20 Test Ave");
+
+    // and the control still shows what is actually applied
+    expect(screen.getByLabelText("Sort by")).toHaveValue("price-asc");
+  });
+
+  test("keeps the active sort when filters are already applied and pages change", async () => {
+    const user = userEvent.setup();
+    const calls = mockControllableFetch();
+
+    renderListingsPage();
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    respondWith(calls[0], makeProperties(20, 0), 487);
+    await screen.findByText("0 Test Ave");
+
+    await user.type(screen.getByLabelText("City"), "Testville");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    respondWith(calls[1], makeProperties(20, 0), 487);
+    await screen.findByText("0 Test Ave");
+
+    await user.selectOptions(screen.getByLabelText("Sort by"), "sqft-desc");
+    await waitFor(() => expect(calls).toHaveLength(3));
+    respondWith(calls[2], makeProperties(20, 0), 487);
+    await screen.findByText("0 Test Ave");
+
+    await user.click(screen.getByRole("button", { name: "Page 2" }));
+
+    await waitFor(() => expect(calls).toHaveLength(4));
+    // filter, sort and the new offset all travel together
+    expect(calls[3].params).toMatchObject({
+      city: "Testville",
+      sortBy: "sqft",
+      sortOrder: "desc",
+      offset: 20,
+    });
+  });
+
+  test("resets the sort to default when a new filter search is applied", async () => {
+    const user = userEvent.setup();
+    const calls = mockControllableFetch();
+
+    renderListingsPage();
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    respondWith(calls[0], makeProperties(20, 0), 487);
+    await screen.findByText("0 Test Ave");
+
+    await user.selectOptions(screen.getByLabelText("Sort by"), "price-desc");
+    await waitFor(() => expect(calls).toHaveLength(2));
+    respondWith(calls[1], makeProperties(20, 0), 487);
+    await screen.findByText("0 Test Ave");
+
+    await user.type(screen.getByLabelText("City"), "Portland");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+
+    await waitFor(() => expect(calls).toHaveLength(3));
+    // sort resets, page resets, filter applies - and all in ONE request.
+    // (the empty draft filter fields are sent as "" and stripped by the API
+    // client's query builder, which is existing behaviour)
+    expect(calls[2].params).toMatchObject({ limit: 20, offset: 0, city: "Portland" });
+    expect(calls[2].params.sortBy).toBeUndefined();
+    expect(calls[2].params.sortOrder).toBeUndefined();
+    expect(screen.getByLabelText("Sort by")).toHaveValue("default");
+
+    // filter + page + sort changing together must not fan out into extra
+    // requests
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(calls).toHaveLength(3);
+  });
+
+  test("resets the sort to default when filters are cleared", async () => {
+    const user = userEvent.setup();
+    const calls = mockControllableFetch();
+
+    renderListingsPage();
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    respondWith(calls[0], makeProperties(20, 0), 487);
+    await screen.findByText("0 Test Ave");
+
+    await user.selectOptions(screen.getByLabelText("Sort by"), "beds-desc");
+    await waitFor(() => expect(calls).toHaveLength(2));
+    respondWith(calls[1], makeProperties(20, 0), 487);
+    await screen.findByText("0 Test Ave");
+
+    await user.click(screen.getByRole("button", { name: "Clear Filters" }));
+
+    await waitFor(() => expect(calls).toHaveLength(3));
+    expect(calls[2].params).toEqual({ limit: 20, offset: 0 });
+    expect(screen.getByLabelText("Sort by")).toHaveValue("default");
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(calls).toHaveLength(3);
+  });
+
+  test("aborts an in-flight request when the sort changes", async () => {
+    const user = userEvent.setup();
+    const calls = mockControllableFetch();
+
+    renderListingsPage();
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    respondWith(calls[0], makeProperties(20, 0), 487);
+    await screen.findByText("0 Test Ave");
+
+    // start a sort, leave it pending, then start another
+    await user.selectOptions(screen.getByLabelText("Sort by"), "price-asc");
+    await waitFor(() => expect(calls).toHaveLength(2));
+
+    await user.selectOptions(screen.getByLabelText("Sort by"), "price-desc");
+    await waitFor(() => expect(calls).toHaveLength(3));
+    respondWith(calls[2], [{ ...makeProperties(1, 99)[0], L_Address: "Newest sort wins" }], 1);
+    await screen.findByText("Newest sort wins");
+
+    // the first sort finally answers, late - it must not overwrite the
+    // newer result
+    respondWith(calls[1], [{ ...makeProperties(1, 5)[0], L_Address: "Stale sort" }], 1);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(screen.getByText("Newest sort wins")).toBeInTheDocument();
+    expect(screen.queryByText("Stale sort")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Unable to load properties/)).not.toBeInTheDocument();
   });
 });
