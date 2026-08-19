@@ -90,6 +90,91 @@ function validateOptionalNumber(value, name, { integerRequired = false } = {}) {
   };
 }
 
+// Block 3.4: sorting whitelist
+// SQL identifiers (column names) cannot be sent as `?` placeholders the way
+// values can - a prepared statement would quote them as a literal string
+// instead of treating them as a column. The only safe way to let the client
+// influence ORDER BY is to never use their input directly: the client sends
+// a short alias, and we look up the real column name in this fixed map. Any
+// alias that isn't a key here is rejected, so no client-controlled text can
+// ever reach the SQL string.
+const SORTABLE_COLUMNS = {
+  price: "L_SystemPrice",
+  // ListingContractDate is the RETS "date listed" field. It is a true DATE
+  // column and is populated on all 53,122 rows, unlike OnMarketDate which
+  // has gaps.
+  date: "ListingContractDate",
+  sqft: "LM_Int2_3",
+  beds: "L_Keyword2",
+};
+
+const SORT_ORDERS = {
+  asc: "ASC",
+  desc: "DESC",
+};
+
+const DEFAULT_SORT_ORDER = "ASC";
+
+// resolves the client's sortBy/sortOrder into a literal ORDER BY fragment
+// built only from values this module controls
+function validateSort(rawSortBy, rawSortOrder) {
+  let sortOrder = DEFAULT_SORT_ORDER;
+
+  if (rawSortOrder !== undefined) {
+    if (typeof rawSortOrder !== "string") {
+      return { valid: false, error: "sortOrder must be one of: asc, desc" };
+    }
+
+    const normalizedOrder = SORT_ORDERS[rawSortOrder.trim().toLowerCase()];
+
+    if (normalizedOrder === undefined) {
+      return { valid: false, error: "sortOrder must be one of: asc, desc" };
+    }
+
+    sortOrder = normalizedOrder;
+  }
+
+  // sortOrder is still validated on its own above, so a bad sortOrder is
+  // reported even when no sortBy was sent
+  if (rawSortBy === undefined) {
+    return { valid: true, orderByClause: "" };
+  }
+
+  if (typeof rawSortBy !== "string") {
+    return {
+      valid: false,
+      error: `sortBy must be one of: ${Object.keys(SORTABLE_COLUMNS).join(", ")}`,
+    };
+  }
+
+  const column = SORTABLE_COLUMNS[rawSortBy.trim().toLowerCase()];
+
+  if (column === undefined) {
+    return {
+      valid: false,
+      error: `sortBy must be one of: ${Object.keys(SORTABLE_COLUMNS).join(", ")}`,
+    };
+  }
+
+  // id is appended as a tie-breaker: sort columns like beds or sqft have
+  // thousands of duplicate values, and without a unique final key MySQL is
+  // free to order tied rows differently between queries - which makes
+  // LIMIT/OFFSET paging repeat or skip rows across pages.
+  //
+  // The tie-breaker deliberately follows the same direction as the primary
+  // sort. InnoDB silently appends the primary key to every secondary index,
+  // so idx_L_SystemPrice is physically (L_SystemPrice, id) - meaning
+  // "ORDER BY L_SystemPrice DESC, id DESC" can be answered by scanning that
+  // index backwards and stopping after LIMIT rows. Mixing directions
+  // ("... DESC, id ASC") matches no index ordering, so MySQL falls back to
+  // a full scan plus filesort of all 53k rows. Either direction is equally
+  // deterministic for paging, so we pick the one the indexes can serve.
+  return {
+    valid: true,
+    orderByClause: ` ORDER BY ${column} ${sortOrder}, id ${sortOrder}`,
+  };
+}
+
 // Block 3.5: Validating Listing ID
 
 function validateListingID(value) {
@@ -284,6 +369,21 @@ router.get("/", async (request, response) => {
     whereClause = ` WHERE ${conditions.join(" AND ")}`;
   }
 
+  // Block 12.5: sorting
+  // resolved after the filters so an invalid sort is reported the same way
+  // as an invalid filter, and stays empty when the client sends no sortBy
+  // (preserving the original unsorted behaviour of this endpoint)
+  const sortValidation = validateSort(
+    request.query.sortBy,
+    request.query.sortOrder,
+  );
+
+  if (!sortValidation.valid) {
+    return response.status(400).json({ error: sortValidation.error });
+  }
+
+  const orderByClause = sortValidation.orderByClause;
+
   // Block 13: counting total results for pagination
 
   try {
@@ -307,7 +407,7 @@ router.get("/", async (request, response) => {
     LM_Int2_3,
     L_Photos
   FROM rets_property
-  ${whereClause}
+  ${whereClause}${orderByClause}
   LIMIT ? OFFSET ?
 `; // append limit and offset to the end of the query so that mysql can paginate results
 
