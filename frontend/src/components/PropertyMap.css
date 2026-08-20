@@ -1,28 +1,29 @@
-.property-map {
-  margin-top: 28px;
-}
-
-.property-map h2 {
-  font-size: 1.1rem;
-  color: #102a43;
-  margin: 0 0 10px;
-}
-
 .property-map__frame {
   width: 100%;
   aspect-ratio: 16 / 9;
-  border: 0;
-  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  display: block;
 }
 
 .property-map__directions-link {
-  display: inline-block;
-  margin-top: 10px;
-  color: #102a43;
-  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 10px 18px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: 0.88rem;
+  font-weight: 600;
   text-decoration: none;
+  transition: background-color var(--transition), border-color var(--transition),
+    color var(--transition);
 }
 
 .property-map__directions-link:hover {
-  text-decoration: underline;
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
 }

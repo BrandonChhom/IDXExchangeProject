@@ -35,8 +35,10 @@ function PropertyMap({ latitude, longitude, address }) {
   const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
 
   return (
+    // no heading here on purpose: this renders paired side-by-side with the
+    // photo gallery (which has none either), and matching top edges reads
+    // as a deliberate layout, not two unrelated stacked sections
     <section className="property-map">
-      <h2>Location</h2>
       <iframe
         title={address ? `Map showing ${address}` : "Property location map"}
         className="property-map__frame"

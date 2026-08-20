@@ -1,104 +1,169 @@
+/* wider than a photos-only layout needed, so the map column has real room
+   without squeezing the gallery down too far */
 .property-detail-page {
-  max-width: 900px;
+  max-width: 1160px;
   margin: 0 auto;
-  padding: 24px 16px 48px;
+  padding: 32px 24px 64px;
+}
+
+.property-detail-page__media {
+  display: flex;
+  align-items: flex-start;
+  gap: 28px;
+}
+
+.property-detail-page__media-gallery {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.property-detail-page__media-map {
+  flex: 0 0 380px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* PropertyMap renders null when there are no valid coordinates, leaving
+   this wrapper with zero children - collapsing just the map (not the whole
+   column) lets the price/address/stats summary below it still show */
+.property-detail-page__media-map-frame:empty {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .property-detail-page__media {
+    flex-direction: column;
+  }
+
+  .property-detail-page__media-map {
+    flex-basis: auto;
+    width: 100%;
+  }
 }
 
 .property-detail-page__back-link {
-  display: inline-block;
-  margin-bottom: 20px;
-  color: #334e68;
-  font-size: 0.95rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 24px;
+  color: var(--color-text-secondary);
+  font-size: 0.9rem;
+  font-weight: 500;
   text-decoration: none;
+  transition: color var(--transition);
 }
 
 .property-detail-page__back-link:hover {
-  text-decoration: underline;
+  color: var(--color-accent);
 }
 
 .property-detail-page__status {
-  padding: 48px 0;
+  padding: 64px 0;
   text-align: center;
-  color: #52606d;
-  font-size: 1.05rem;
+  color: var(--color-text-secondary);
+  font-size: 1rem;
 }
 
 .property-detail-page__status--error {
-  color: #b3261e;
+  color: var(--color-error);
 }
 
 .property-detail-page__header {
-  margin-top: 20px;
-  margin-bottom: 16px;
+  margin-top: 28px;
+  margin-bottom: 20px;
 }
 
 .property-detail-page__price {
-  margin: 0 0 4px;
-  font-size: 1.75rem;
-  font-weight: 700;
-  color: #102a43;
+  margin: 0 0 6px;
+  font-size: 2.25rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--color-text);
 }
 
 .property-detail-page__address {
   margin: 0 0 4px;
   font-size: 1.3rem;
   font-weight: 600;
-  color: #1f2933;
+  color: var(--color-text);
 }
 
 .property-detail-page__city-state {
   margin: 0;
-  color: #52606d;
+  color: var(--color-text-secondary);
 }
 
 .property-detail-page__stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
-  padding: 16px 0;
+  gap: 10px;
+  padding: 20px 0;
   margin-bottom: 8px;
-  border-top: 1px solid #e4e7eb;
-  border-bottom: 1px solid #e4e7eb;
-  color: #334e68;
-  font-weight: 500;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* matches the pill treatment on the cards so the two views read as one app */
+.property-detail-page__stats span {
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface-sunken);
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 
 .property-detail-page__section {
-  margin-top: 28px;
+  margin-top: 36px;
 }
 
 .property-detail-page__section h2 {
-  font-size: 1.1rem;
-  color: #102a43;
-  margin: 0 0 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  margin: 0 0 14px;
 }
 
 .property-detail-page__description {
-  color: #1f2933;
-  line-height: 1.6;
+  color: var(--color-text);
+  line-height: 1.7;
   white-space: pre-wrap;
+  margin: 0;
 }
 
 .property-detail-page__details {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px 24px;
+  gap: 2px;
   margin: 0;
+  background-color: var(--color-border);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
 }
 
+/* 1px grid gaps let the container colour show through as hairline rules,
+   which avoids per-cell border juggling at the grid edges */
 .property-detail-page__detail-row {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
+  padding: 14px 16px;
+  background-color: var(--color-surface);
 }
 
 .property-detail-page__detail-row dt {
-  font-size: 0.8rem;
-  color: #7b8794;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
 }
 
 .property-detail-page__detail-row dd {
   margin: 0;
-  color: #1f2933;
+  color: var(--color-text);
   font-weight: 500;
 }

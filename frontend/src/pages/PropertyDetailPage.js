@@ -131,30 +131,45 @@ function PropertyDetailPage() {
         ← Back to Listings
       </Link>
 
-      <PropertyImageGallery photos={photos} alt={property.L_Address} />
+      {/* gallery + map side by side, map on the right, with the price/
+          address/stats summary underneath the map. Only the map itself
+          collapses via CSS (:empty) when PropertyMap has no valid
+          coordinates - the summary still shows either way. */}
+      <div className="property-detail-page__media">
+        <div className="property-detail-page__media-gallery">
+          <PropertyImageGallery photos={photos} alt={property.L_Address} />
+        </div>
+        <div className="property-detail-page__media-map">
+          <div className="property-detail-page__media-map-frame">
+            <PropertyMap
+              latitude={property.LMD_MP_Latitude}
+              longitude={property.LMD_MP_Longitude}
+              address={property.L_Address}
+            />
+          </div>
 
-      <div className="property-detail-page__header">
-        <p className="property-detail-page__price">{formatPrice(property.L_SystemPrice)}</p>
-        <h1 className="property-detail-page__address">
-          {property.L_Address || "Address unavailable"}
-        </h1>
-        <p className="property-detail-page__city-state">
-          {cityStateZip || "Location unavailable"}
-        </p>
+          <div className="property-detail-page__header">
+            <p className="property-detail-page__price">
+              {formatPrice(property.L_SystemPrice)}
+            </p>
+            <h1 className="property-detail-page__address">
+              {property.L_Address || "Address unavailable"}
+            </h1>
+            <p className="property-detail-page__city-state">
+              {cityStateZip || "Location unavailable"}
+            </p>
+          </div>
+
+          <div className="property-detail-page__stats">
+            <span>{beds !== null ? `${beds} bd` : "Beds N/A"}</span>
+            <span>{baths !== null ? `${baths} ba` : "Baths N/A"}</span>
+            <span>{sqft !== null ? `${sqft} sqft` : "Sqft N/A"}</span>
+            <span>
+              {property.YearBuilt ? `Built ${property.YearBuilt}` : "Year built N/A"}
+            </span>
+          </div>
+        </div>
       </div>
-
-      <div className="property-detail-page__stats">
-        <span>{beds !== null ? `${beds} bd` : "Beds N/A"}</span>
-        <span>{baths !== null ? `${baths} ba` : "Baths N/A"}</span>
-        <span>{sqft !== null ? `${sqft} sqft` : "Sqft N/A"}</span>
-        <span>{property.YearBuilt ? `Built ${property.YearBuilt}` : "Year built N/A"}</span>
-      </div>
-
-      <PropertyMap
-        latitude={property.LMD_MP_Latitude}
-        longitude={property.LMD_MP_Longitude}
-        address={property.L_Address}
-      />
 
       <section className="property-detail-page__section">
         <h2>Description</h2>
