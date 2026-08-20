@@ -1,15 +1,21 @@
 // idx-internship/frontend/src/pages/ListingsPage.js
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fetchProperties } from "../api/client";
 import PropertyCard from "../components/PropertyCard";
 import PropertyFilters from "../components/PropertyFilters";
 import PropertySort, { DEFAULT_SORT, getSortParams } from "../components/PropertySort";
 import Pagination from "../components/Pagination";
+import ListingsMap from "../components/ListingsMap";
+import { useMediaQuery } from "../hooks/useMediaQuery";
 import { formatNumber } from "../utils/formatters";
 import "./ListingsPage.css";
 
 const PAGE_LIMIT = 20;
+
+// the map loads a real, billed Google Maps script and needs real width to
+// be useful next to a 4-column card grid - below this it simply never mounts
+const MAP_BREAKPOINT = "(min-width: 1440px)";
 
 function ListingsPage() {
   const [properties, setProperties] = useState([]);
@@ -19,6 +25,10 @@ function ListingsPage() {
   const [appliedFilters, setAppliedFilters] = useState({});
   const [currentPage, setCurrentPage] = useState(1);
   const [sort, setSort] = useState(DEFAULT_SORT);
+  const [hoveredId, setHoveredId] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
+  const cardRefs = useRef({});
+  const showMap = useMediaQuery(MAP_BREAKPOINT);
 
   const offset = (currentPage - 1) * PAGE_LIMIT;
   const totalPages = Math.ceil(total / PAGE_LIMIT);
@@ -46,6 +56,10 @@ function ListingsPage() {
         );
         setProperties(data.results);
         setTotal(data.total);
+        // a highlighted pin/card from the previous result set would
+        // otherwise point at a listing that's no longer even on screen
+        setSelectedId(null);
+        setHoveredId(null);
       } catch (fetchError) {
         // request was cancelled by the cleanup below (component unmounted,
         // or a newer search/clear/sort/page change started) - not a real
@@ -108,8 +122,20 @@ function ListingsPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  // clicking a pin on the map highlights and scrolls to its card
+  function handlePinClick(id) {
+    setSelectedId(id);
+    cardRefs.current[id]?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  // guarded so a leave event for a card the mouse has already left (fast
+  // pointer movement between adjacent cards) can't clear a newer hover
+  function handleCardMouseLeave(id) {
+    setHoveredId((current) => (current === id ? null : current));
+  }
+
   return (
-    <main className="listings-page">
+    <main className={showMap ? "listings-page listings-page--with-map" : "listings-page"}>
       <h1 className="listings-page__title">Property Listings</h1>
 
       <PropertyFilters onSearch={handleSearch} onClear={handleClear} />
@@ -144,19 +170,47 @@ function ListingsPage() {
           {properties.length === 0 ? (
             <p className="listings-page__status">{emptyMessage}</p>
           ) : (
-            <>
-              <div className="listings-page__grid">
-                {properties.map((property) => (
-                  <PropertyCard key={property.L_ListingID} property={property} />
-                ))}
+            <div className="listings-page__body">
+              <div className="listings-page__main">
+                <div className="listings-page__grid">
+                  {properties.map((property) => (
+                    <div
+                      key={property.L_ListingID}
+                      ref={(element) => {
+                        cardRefs.current[property.L_ListingID] = element;
+                      }}
+                      className={
+                        selectedId === property.L_ListingID
+                          ? "listings-page__card listings-page__card--selected"
+                          : "listings-page__card"
+                      }
+                      onMouseEnter={() => setHoveredId(property.L_ListingID)}
+                      onMouseLeave={() => handleCardMouseLeave(property.L_ListingID)}
+                    >
+                      <PropertyCard property={property} />
+                    </div>
+                  ))}
+                </div>
+
+                <Pagination
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  onPageChange={handlePageChange}
+                />
               </div>
 
-              <Pagination
-                currentPage={currentPage}
-                totalPages={totalPages}
-                onPageChange={handlePageChange}
-              />
-            </>
+              {/* only mounts above MAP_BREAKPOINT - narrower viewports never
+                  load the Maps script or issue its billed request at all */}
+              {showMap && (
+                <div className="listings-page__map-panel">
+                  <ListingsMap
+                    properties={properties}
+                    activeId={hoveredId ?? selectedId}
+                    onPinClick={handlePinClick}
+                  />
+                </div>
+              )}
+            </div>
           )}
         </>
       )}

@@ -405,7 +405,9 @@ router.get("/", async (request, response) => {
     L_Keyword2,
     LM_Dec_3,
     LM_Int2_3,
-    L_Photos
+    L_Photos,
+    LMD_MP_Latitude,
+    LMD_MP_Longitude
   FROM rets_property
   ${whereClause}${orderByClause}
   LIMIT ? OFFSET ?

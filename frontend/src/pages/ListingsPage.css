@@ -1,12 +1,15 @@
 .listings-page {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 24px 16px 48px;
+  padding: 40px 24px 64px;
 }
 
 .listings-page__title {
-  font-size: 1.75rem;
-  margin: 0 0 8px;
+  font-size: 2.25rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin: 0 0 24px;
+  color: var(--color-text);
 }
 
 .listings-page__results-bar {
@@ -14,28 +17,83 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 20px;
+  gap: 14px;
+  margin-bottom: 24px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .listings-page__count {
-  color: #52606d;
+  color: var(--color-text-secondary);
+  font-size: 0.92rem;
   margin: 0;
 }
 
 .listings-page__status {
-  padding: 48px 0;
+  padding: 64px 0;
   text-align: center;
-  color: #52606d;
-  font-size: 1.05rem;
+  color: var(--color-text-secondary);
+  font-size: 1rem;
 }
 
 .listings-page__status--error {
-  color: #b3261e;
+  color: var(--color-error);
 }
 
+/* Fixed 4 columns rather than auto-fill: with PAGE_LIMIT = 20 this lays out
+   as a clean 4x5 grid on desktop instead of however many 280px columns
+   happen to fit the viewport. Narrower breakpoints step down to 2 and then
+   1 column so cards never get squeezed below a usable width. */
 .listings-page__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+}
+
+@media (max-width: 1023px) {
+  .listings-page__grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 599px) {
+  .listings-page__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* wider page only when the map panel is actually present, so the extra
+   width goes entirely to the map rather than stretching the card columns */
+.listings-page--with-map {
+  max-width: 1680px;
+}
+
+.listings-page__body {
+  display: flex;
+  align-items: flex-start;
+  gap: 32px;
+}
+
+.listings-page__main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.listings-page__map-panel {
+  flex: 0 0 440px;
+  /* below the sticky site header, so the map stays in view while the card
+     list scrolls past it */
+  position: sticky;
+  top: 72px;
+  height: calc(100vh - 96px);
+}
+
+.listings-page__card {
+  border-radius: var(--radius-lg);
+  transition: box-shadow var(--transition);
+}
+
+/* marks the card whose pin was clicked on the map */
+.listings-page__card--selected {
+  box-shadow: 0 0 0 3px var(--color-accent);
 }

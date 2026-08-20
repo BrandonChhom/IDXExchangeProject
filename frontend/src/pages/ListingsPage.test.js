@@ -32,10 +32,52 @@ beforeEach(() => {
 // request "comes back from the server"
 jest.mock("../api/client");
 
-// jsdom doesn't implement scrollTo and logs a noisy "not implemented" error
-// on every call unless it's stubbed - every test that clicks a pagination
-// button triggers this, not just the test that asserts on it
+// jsdom doesn't implement scrollTo/scrollIntoView and logs a noisy "not
+// implemented" error on every call unless they're stubbed
 window.scrollTo = jest.fn();
+window.HTMLElement.prototype.scrollIntoView = jest.fn();
+
+// ListingsMap talks to the real Google Maps script, which jsdom can't run -
+// it has its own dedicated test file with a fake `maps` namespace. Here it's
+// replaced with a minimal stand-in that exposes just enough to prove
+// ListingsPage wires activeId/onPinClick correctly, without dragging Google
+// Maps mocking into every test in this file.
+jest.mock("../components/ListingsMap", () => {
+  return function FakeListingsMap({ properties, activeId, onPinClick }) {
+    return (
+      <div data-testid="listings-map" data-active-id={activeId ?? ""}>
+        {properties.map((property) => (
+          <button
+            key={property.L_ListingID}
+            type="button"
+            onClick={() => onPinClick(property.L_ListingID)}
+          >
+            pin-{property.L_ListingID}
+          </button>
+        ))}
+      </div>
+    );
+  };
+});
+
+// the map only mounts at MAP_BREAKPOINT ("(min-width: 1440px)") - most
+// existing tests in this file don't care about the map at all, so the
+// default (installed once in setupTests.js) is "no match" / map hidden.
+// Tests that specifically exercise the map override just that one query,
+// and must restore it afterward: jsdom's `window` persists across every
+// test in this file, so a change that isn't undone leaks into later tests.
+const DEFAULT_MATCH_MEDIA = window.matchMedia;
+
+function setMapBreakpointMatch(matches) {
+  window.matchMedia = (query) =>
+    query === "(min-width: 1440px)"
+      ? { ...DEFAULT_MATCH_MEDIA(query), matches }
+      : DEFAULT_MATCH_MEDIA(query);
+}
+
+function restoreMatchMedia() {
+  window.matchMedia = DEFAULT_MATCH_MEDIA;
+}
 
 const baselineProperty = {
   L_ListingID: "1",
@@ -524,5 +566,95 @@ describe("ListingsPage sorting", () => {
     expect(screen.getByText("Newest sort wins")).toBeInTheDocument();
     expect(screen.queryByText("Stale sort")).not.toBeInTheDocument();
     expect(screen.queryByText(/Unable to load properties/)).not.toBeInTheDocument();
+  });
+});
+
+describe("ListingsPage map integration", () => {
+  afterEach(() => {
+    restoreMatchMedia();
+  });
+
+  test("the map panel is hidden on viewports narrower than the breakpoint", async () => {
+    const calls = mockControllableFetch();
+    renderListingsPage();
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    respondWith(calls[0], makeProperties(20, 0), 487);
+    await screen.findByText("0 Test Ave");
+
+    expect(screen.queryByTestId("listings-map")).not.toBeInTheDocument();
+  });
+
+  test("the map panel renders the current page's properties once the viewport is wide enough", async () => {
+    setMapBreakpointMatch(true);
+    const calls = mockControllableFetch();
+    renderListingsPage();
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    respondWith(calls[0], makeProperties(3, 0), 3);
+    await screen.findByText("0 Test Ave");
+
+    expect(screen.getByTestId("listings-map")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "pin-id-0" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "pin-id-1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "pin-id-2" })).toBeInTheDocument();
+  });
+
+  test("hovering a card sets it as the map's active listing, and unhovering clears it", async () => {
+    setMapBreakpointMatch(true);
+    const user = userEvent.setup();
+    const calls = mockControllableFetch();
+    renderListingsPage();
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    respondWith(calls[0], makeProperties(2, 0), 2);
+    await screen.findByText("0 Test Ave");
+
+    const card = screen.getByText("0 Test Ave").closest(".listings-page__card");
+    await user.hover(card);
+    expect(screen.getByTestId("listings-map")).toHaveAttribute("data-active-id", "id-0");
+
+    await user.unhover(card);
+    expect(screen.getByTestId("listings-map")).toHaveAttribute("data-active-id", "");
+  });
+
+  test("clicking a pin selects and scrolls to the matching card", async () => {
+    setMapBreakpointMatch(true);
+    const user = userEvent.setup();
+    const calls = mockControllableFetch();
+    renderListingsPage();
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    respondWith(calls[0], makeProperties(2, 0), 2);
+    await screen.findByText("0 Test Ave");
+
+    await user.click(screen.getByRole("button", { name: "pin-id-1" }));
+
+    const selectedCard = screen.getByText("1 Test Ave").closest(".listings-page__card");
+    expect(selectedCard).toHaveClass("listings-page__card--selected");
+    expect(window.HTMLElement.prototype.scrollIntoView).toHaveBeenCalled();
+  });
+
+  test("a new page load clears any previous pin selection", async () => {
+    setMapBreakpointMatch(true);
+    const user = userEvent.setup();
+    const calls = mockControllableFetch();
+    renderListingsPage();
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    respondWith(calls[0], makeProperties(20, 0), 40);
+    await screen.findByText("0 Test Ave");
+
+    await user.click(screen.getByRole("button", { name: "pin-id-0" }));
+    expect(screen.getByText("0 Test Ave").closest(".listings-page__card")).toHaveClass(
+      "listings-page__card--selected",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Page 2" }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    respondWith(calls[1], makeProperties(20, 20), 40);
+    await screen.findByText("20 Test Ave");
+
+    expect(screen.getByTestId("listings-map")).toHaveAttribute("data-active-id", "");
   });
 });
