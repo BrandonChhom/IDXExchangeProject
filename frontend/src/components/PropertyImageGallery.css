@@ -1,18 +1,18 @@
 .property-image-gallery {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .property-image-gallery__placeholder {
   width: 100%;
   aspect-ratio: 16 / 10;
-  background-color: #e4e7eb;
-  border-radius: 10px;
+  background-color: var(--color-surface-sunken);
+  border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #7b8794;
+  color: var(--color-text-muted);
   font-size: 0.95rem;
 }
 
@@ -22,10 +22,10 @@
   aspect-ratio: 16 / 10;
   padding: 0;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   background: none;
-  cursor: pointer;
+  cursor: zoom-in;
 }
 
 .property-image-gallery__main-image {
@@ -33,29 +33,53 @@
   height: 100%;
   object-fit: cover;
   display: block;
+  transition: transform 0.4s ease;
+}
+
+.property-image-gallery__main-button:hover .property-image-gallery__main-image {
+  transform: scale(1.02);
 }
 
 .property-image-gallery__thumbnails {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding-bottom: 6px;
+  /* thin, unobtrusive scrollbar for long photo sets */
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+
+.property-image-gallery__thumbnails::-webkit-scrollbar {
+  height: 6px;
+}
+
+.property-image-gallery__thumbnails::-webkit-scrollbar-thumb {
+  background-color: var(--color-border-strong);
+  border-radius: var(--radius-pill);
 }
 
 .property-image-gallery__thumbnail {
   flex: 0 0 auto;
-  width: 84px;
-  height: 64px;
+  width: 92px;
+  height: 68px;
   padding: 0;
   border: 2px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   background: none;
   cursor: pointer;
+  opacity: 0.65;
+  transition: opacity var(--transition), border-color var(--transition);
+}
+
+.property-image-gallery__thumbnail:hover {
+  opacity: 1;
 }
 
 .property-image-gallery__thumbnail--active {
-  border-color: #102a43;
+  border-color: var(--color-accent);
+  opacity: 1;
 }
 
 .property-image-gallery__thumbnail-image {

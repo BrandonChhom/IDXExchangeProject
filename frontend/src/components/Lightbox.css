@@ -1,12 +1,24 @@
 .lightbox {
   position: fixed;
   inset: 0;
-  background-color: rgba(16, 42, 67, 0.92);
+  /* tinted with the warm text brown rather than pure black, so the overlay
+     belongs to the same palette as the rest of the app */
+  background-color: rgba(28, 24, 21, 0.94);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: 32px;
   z-index: 1000;
+  animation: lightbox-fade 0.18s ease;
+}
+
+@keyframes lightbox-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .lightbox__content {
@@ -24,31 +36,34 @@
   max-height: 100%;
   object-fit: contain;
   display: block;
+  border-radius: var(--radius-md);
 }
 
 .lightbox__close,
 .lightbox__arrow {
   position: absolute;
   border: none;
-  border-radius: 50%;
-  background-color: rgba(255, 255, 255, 0.15);
+  border-radius: var(--radius-pill);
+  background-color: rgba(255, 255, 255, 0.14);
   color: #ffffff;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: background-color var(--transition), transform var(--transition);
 }
 
 .lightbox__close:hover,
 .lightbox__arrow:hover {
-  background-color: rgba(255, 255, 255, 0.3);
+  background-color: rgba(255, 255, 255, 0.28);
+  transform: scale(1.06);
 }
 
 .lightbox__close {
   top: 0;
   right: 0;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   font-size: 1.5rem;
   line-height: 1;
 }
@@ -56,10 +71,15 @@
 .lightbox__arrow {
   top: 50%;
   transform: translateY(-50%);
-  width: 44px;
-  height: 44px;
-  font-size: 1.5rem;
+  width: 46px;
+  height: 46px;
+  font-size: 1.6rem;
   line-height: 1;
+}
+
+.lightbox__arrow:hover {
+  /* keep the vertical centring while adding the hover scale */
+  transform: translateY(-50%) scale(1.06);
 }
 
 .lightbox__arrow--prev {
@@ -75,6 +95,16 @@
   bottom: 0;
   left: 50%;
   transform: translateX(-50%);
+  padding: 5px 14px;
+  border-radius: var(--radius-pill);
+  background-color: rgba(255, 255, 255, 0.14);
   color: #ffffff;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lightbox {
+    animation: none;
+  }
 }

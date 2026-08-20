@@ -1,61 +1,87 @@
 .property-card {
   display: flex;
   flex-direction: column;
-  background-color: #ffffff;
-  border-radius: 10px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition), box-shadow var(--transition),
+    border-color var(--transition);
   cursor: pointer;
 }
 
 .property-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.12);
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lg);
+  border-color: var(--color-border-strong);
 }
 
 .property-card:focus-visible {
-  outline: 2px solid #102a43;
-  outline-offset: 2px;
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
 }
 
 .property-card__image-wrapper {
   position: relative;
   width: 100%;
   aspect-ratio: 4 / 3;
-  background-color: #e4e7eb;
+  background-color: var(--color-surface-sunken);
+  overflow: hidden;
+}
+
+/* a slow zoom on hover gives the grid some life without animating layout */
+.property-card__image-wrapper .property-image-carousel__image {
+  transition: transform 0.4s ease;
+}
+
+.property-card:hover .property-image-carousel__image {
+  transform: scale(1.04);
 }
 
 .property-card__details {
-  padding: 14px 16px 16px;
+  padding: 16px 18px 18px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 
 .property-card__price {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.25rem;
   font-weight: 700;
-  color: #102a43;
+  letter-spacing: -0.02em;
+  color: var(--color-text);
 }
 
 .property-card__address {
   margin: 0;
   font-weight: 500;
-  color: #1f2933;
+  color: var(--color-text);
 }
 
 .property-card__city-state {
   margin: 0;
   font-size: 0.9rem;
-  color: #52606d;
+  color: var(--color-text-secondary);
 }
 
 .property-card__stats {
   display: flex;
-  gap: 12px;
-  margin-top: 8px;
-  font-size: 0.85rem;
-  color: #334e68;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+}
+
+/* each stat becomes a small pill rather than plain text - reads as a spec
+   sheet and gives the lower half of the card some structure */
+.property-card__stats span {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface-sunken);
+  font-weight: 500;
 }

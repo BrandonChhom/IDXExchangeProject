@@ -17,8 +17,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #7b8794;
-  font-size: 0.9rem;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
   text-align: center;
   padding: 0 12px;
 }
@@ -27,39 +27,59 @@
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border: none;
-  border-radius: 50%;
-  background-color: rgba(16, 42, 67, 0.65);
-  color: #ffffff;
+  border-radius: var(--radius-pill);
+  background-color: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(6px);
+  color: var(--color-text);
   font-size: 1.1rem;
   line-height: 1;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: var(--shadow-sm);
+  /* hidden until the card is hovered so the photo stays uncluttered, but
+     always visible on touch devices, which have no hover state */
+  opacity: 0;
+  transition: opacity var(--transition), background-color var(--transition);
+}
+
+.property-card:hover .property-image-carousel__arrow,
+.property-image-carousel__arrow:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .property-image-carousel__arrow {
+    opacity: 1;
+  }
 }
 
 .property-image-carousel__arrow:hover {
-  background-color: rgba(16, 42, 67, 0.85);
+  background-color: #ffffff;
 }
 
 .property-image-carousel__arrow--prev {
-  left: 8px;
+  left: 10px;
 }
 
 .property-image-carousel__arrow--next {
-  right: 8px;
+  right: 10px;
 }
 
 .property-image-carousel__counter {
   position: absolute;
-  right: 8px;
-  bottom: 8px;
-  padding: 2px 8px;
-  border-radius: 10px;
-  background-color: rgba(16, 42, 67, 0.65);
+  right: 10px;
+  bottom: 10px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background-color: rgba(43, 38, 34, 0.66);
+  backdrop-filter: blur(4px);
   color: #ffffff;
-  font-size: 0.75rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
